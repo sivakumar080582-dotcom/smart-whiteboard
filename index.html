@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Whiteboard — Draw, Plan & Brainstorm</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; overflow: hidden; }
+    .font-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
+
+    /* Board backgrounds */
+    .bg-dots {
+      background-color: #ffffff;
+      background-image: radial-gradient(#cbd5e1 1.25px, transparent 1.25px);
+      background-size: 22px 22px;
+    }
+    .bg-grid {
+      background-color: #ffffff;
+      background-image:
+        linear-gradient(to right, #e2e8f0 1px, transparent 1px),
+        linear-gradient(to bottom, #e2e8f0 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    .bg-lined {
+      background-color: #ffffff;
+      background-image: linear-gradient(to bottom, #e2e8f0 1px, transparent 1px);
+      background-size: 100% 30px;
+    }
+    .bg-blank {
+      background-color: #ffffff;
+    }
+
+    canvas { touch-action: none; }
+    .sticky-note {
+      touch-action: none;
+      box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 h-screen w-screen flex flex-col select-none">
+
+  <!-- Top Toolbar -->
+  <header class="bg-white border-b border-slate-200 px-3 py-2 flex items-center justify-between gap-2 z-30 shadow-sm shrink-0 overflow-x-auto">
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536M9 13l6.586-6.586a2 2 0 112.828 2.828L11.828 15.828a2 2 0 01-1.414.586H8v-2.414a2 2 0 01.586-1.414z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 19h14" />
+        </svg>
+      </div>
+      <span class="text-sm font-bold text-slate-900 hidden sm:inline">Smart Whiteboard</span>
+    </div>
+
+    <!-- Main Tools -->
+    <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0" role="toolbar" aria-label="Drawing tools">
+      <button type="button" data-tool="pen" title="Pen (P)" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 bg-white text-indigo-700 shadow-sm">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        <span class="hidden md:inline">Pen</span>
+      </button>
+      <button type="button" data-tool="highlighter" title="Highlighter (H)" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 text-slate-600 hover:text-slate-900">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 20h4l10.5-10.5a2.828 2.828 0 00-4-4L4 16v4z"/></svg>
+        <span class="hidden md:inline">Highlight</span>
+      </button>
+      <button type="button" data-tool="eraser" title="Eraser (E)" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 text-slate-600 hover:text-slate-900">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-7 7-4-4 7-7a2.828 2.828 0 014 4zM5 17h14"/></svg>
+        <span class="hidden md:inline">Erase</span>
+      </button>
+      <button type="button" data-tool="line" title="Line (L)" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 text-slate-600 hover:text-slate-900">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 19L19 5"/></svg>
+        <span class="hidden lg:inline">Line</span>
+      </button>
+      <button type="button" data-tool="rect" title="Rectangle (R)" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 text-slate-600 hover:text-slate-900">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/></svg>
+        <span class="hidden lg:inline">Rect</span>
+      </button>
+      <button type="button" data-tool="circle" title="Circle / Ellipse (C)" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 text-slate-600 hover:text-slate-900">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>
+        <span class="hidden lg:inline">Circle</span>
+      </button>
+      <button type="button" data-tool="text" title="Add Text (T)" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 text-slate-600 hover:text-slate-900">
+        <span class="font-bold text-xs leading-none px-0.5">T</span>
+        <span class="hidden lg:inline">Text</span>
+      </button>
+      <button type="button" id="addStickyBtn" title="Add Sticky Note" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 text-amber-800 bg-amber-100 hover:bg-amber-200 transition-colors">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 4h14v11l-5 5H5V4z"/><path stroke-linecap="round" stroke-linejoin="round" d="M14 20v-5h5"/></svg>
+        <span class="hidden md:inline">Note</span>
+      </button>
+    </div>
+
+    <!-- Actions -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="undoBtn" type="button" title="Undo (Ctrl+Z)" class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-40" disabled>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 14L4 9l5-5"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg>
+      </button>
+      <button id="redoBtn" type="button" title="Redo (Ctrl+Y)" class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-40" disabled>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 14l5-5-5-5"/><path stroke-linecap="round" stroke-linejoin="round" d="M20 9H9.5a5.5 5.5 0 000 11H13"/></svg>
+      </button>
+      <button id="aiPanelBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1 shadow-sm transition-colors">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        <span>AI Notes</span>
+      </button>
+      <button id="exportBtn" type="button" title="Download PNG" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors">
+        Export
+      </button>
+      <button id="clearBtn" type="button" title="Clear board" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-colors">
+        Clear
+      </button>
+    </div>
+  </header>
+
+  <!-- Secondary Style Strip -->
+  <div class="bg-white/95 border-b border-slate-200 px-3 py-1.5 flex flex-wrap items-center justify-between gap-3 z-20 shrink-0">
+    <!-- Colors -->
+    <div class="flex items-center gap-1.5">
+      <span class="text-[11px] font-medium text-slate-400 mr-0.5">Color</span>
+      <button type="button" data-color="#0f172a" class="color-swatch w-5 h-5 rounded-full bg-slate-900 ring-2 ring-offset-1 ring-indigo-500" aria-label="Black"></button>
+      <button type="button" data-color="#4f46e5" class="color-swatch w-5 h-5 rounded-full bg-indigo-600" aria-label="Indigo"></button>
+      <button type="button" data-color="#0d9488" class="color-swatch w-5 h-5 rounded-full bg-teal-600" aria-label="Teal"></button>
+      <button type="button" data-color="#dc2626" class="color-swatch w-5 h-5 rounded-full bg-red-600" aria-label="Red"></button>
+      <button type="button" data-color="#d97706" class="color-swatch w-5 h-5 rounded-full bg-amber-600" aria-label="Amber"></button>
+      <button type="button" data-color="#16a34a" class="color-swatch w-5 h-5 rounded-full bg-green-600" aria-label="Green"></button>
+      <input id="customColor" type="color" value="#0f172a" title="Custom color" class="w-5 h-5 p-0 border-0 rounded cursor-pointer bg-transparent" />
+    </div>
+
+    <!-- Stroke Width -->
+    <div class="flex items-center gap-2">
+      <span class="text-[11px] font-medium text-slate-400">Size</span>
+      <input id="sizeSlider" type="range" min="2" max="24" value="4" class="w-24 accent-indigo-600 cursor-pointer" />
+      <span id="sizeLabel" class="text-[11px] font-mono text-slate-600 w-7">4px</span>
+    </div>
+
+    <!-- Background Picker -->
+    <div class="flex items-center gap-1">
+      <span class="text-[11px] font-medium text-slate-400 mr-1">Paper</span>
+      <button type="button" data-bg="bg-dots" class="bg-btn px-2 py-0.5 text-[11px] font-semibold rounded bg-indigo-50 text-indigo-700 border border-indigo-200">Dots</button>
+      <button type="button" data-bg="bg-grid" class="bg-btn px-2 py-0.5 text-[11px] font-semibold rounded bg-white text-slate-600 border border-slate-200">Grid</button>
+      <button type="button" data-bg="bg-lined" class="bg-btn px-2 py-0.5 text-[11px] font-semibold rounded bg-white text-slate-600 border border-slate-200">Lined</button>
+      <button type="button" data-bg="bg-blank" class="bg-btn px-2 py-0.5 text-[11px] font-semibold rounded bg-white text-slate-600 border border-slate-200">Blank</button>
+    </div>
+  </div>
+
+  <!-- Main Canvas Workspace -->
+  <div id="boardContainer" class="relative flex-1 overflow-hidden bg-dots">
+    <canvas id="boardCanvas" class="absolute inset-0 w-full h-full cursor-crosshair"></canvas>
+
+    <!-- Draggable Sticky Notes Layer -->
+    <div id="stickyLayer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+    <!-- Inline Text Tool Input -->
+    <input
+      id="inlineTextInput"
+      type="text"
+      placeholder="Type text & press Enter..."
+      class="hidden absolute z-30 px-2 py-1 text-sm font-medium bg-white/95 border-2 border-indigo-500 rounded-md shadow-md focus:outline-none min-w-[160px]"
+    />
+
+    <!-- Clear Confirmation Pill -->
+    <div id="clearConfirmBar" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-40 bg-white border border-rose-200 shadow-lg rounded-xl px-3.5 py-2 flex items-center gap-3 text-xs">
+      <span class="font-medium text-slate-700">Clear all drawings &amp; sticky notes?</span>
+      <button id="confirmClearBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold">Yes, Clear</button>
+      <button id="cancelClearBtn" type="button" class="px-2.5 py-1 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50">Cancel</button>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-40 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg"></div>
+
+    <!-- AI Brainstorm Side Drawer (100% HTML: Local Templates + Optional Live Gemini API) -->
+    <aside id="aiDrawer" class="hidden absolute top-0 right-0 bottom-0 w-80 max-w-full bg-white border-l border-slate-200 shadow-xl z-40 flex flex-col">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">AI Sticky-Note Brainstorm</h2>
+          <p class="text-[11px] text-slate-500">Generate idea notes right onto the board</p>
+        </div>
+        <button id="closeAiDrawerBtn" type="button" class="text-slate-400 hover:text-slate-700 text-lg leading-none px-1">&times;</button>
+      </div>
+
+      <div class="p-4 flex-1 overflow-y-auto space-y-3 text-xs">
+        <div>
+          <label for="brainstormTopic" class="block font-semibold text-slate-700 mb-1">What are you planning or studying?</label>
+          <textarea id="brainstormTopic" rows="3" placeholder="e.g., Smart Traffic System ICT project, exam revision plan, weekend trip..." class="w-full p-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs resize-none"></textarea>
+        </div>
+
+        <div class="flex flex-wrap gap-1">
+          <button type="button" data-topic="Smart Traffic System ICT project" class="topic-chip px-2 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-[11px]">ICT Project</button>
+          <button type="button" data-topic="Exam revision plan" class="topic-chip px-2 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-[11px]">Exam Prep</button>
+          <button type="button" data-topic="Website design wireframe" class="topic-chip px-2 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-[11px]">App Ideas</button>
+        </div>
+
+        <div class="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 space-y-1.5">
+          <label for="aiKeyInput" class="block font-semibold text-indigo-900 text-[11px]">Optional: Gemini API Key (HTML-only)</label>
+          <input id="aiKeyInput" type="password" autocomplete="off" placeholder="Leave blank for instant local ideas" class="w-full px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-[11px] font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <p class="text-[10px] text-indigo-700 leading-snug">Kept in memory only. Calls <code>gemini-2.5-flash</code> directly if entered, otherwise creates smart local template notes.</p>
+        </div>
+
+        <button id="generateNotesBtn" type="button" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm transition-colors disabled:opacity-60">
+          Generate Sticky Notes on Board
+        </button>
+
+        <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 space-y-1">
+          <p class="font-semibold text-slate-700">Shortcuts</p>
+          <p><code>P</code> Pen · <code>H</code> Highlight · <code>E</code> Erase</p>
+          <p><code>L</code> Line · <code>R</code> Rect · <code>C</code> Circle · <code>T</code> Text</p>
+          <p><code>Ctrl+Z</code> Undo · <code>Ctrl+Y</code> Redo</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. STATE
+    // =========================================================================
+    const boardContainer = document.getElementById("boardContainer");
+    const canvas = document.getElementById("boardCanvas");
+    const ctx = canvas.getContext("2d");
+    const stickyLayer = document.getElementById("stickyLayer");
+    const inlineTextInput = document.getElementById("inlineTextInput");
+
+    let currentTool = "pen";
+    let currentColor = "#0f172a";
+    let brushSize = 4;
+    let currentBg = "bg-dots";
+
+    let isDrawing = false;
+    let startX = 0;
+    let startY = 0;
+    let shapeSnapshot = null;
+
+    // Undo / Redo history of canvas image data URLs
+    let undoStack = [];
+    let redoStack = [];
+    const MAX_HISTORY = 30;
+
+    // Sticky notes counter and color palette
+    let noteCounter = 0;
+    const NOTE_COLORS = [
+      { bg: "bg-amber-100", border: "border-amber-300", head: "bg-amber-200/80" },
+      { bg: "bg-sky-100", border: "border-sky-300", head: "bg-sky-200/80" },
+      { bg: "bg-emerald-100", border: "border-emerald-300", head: "bg-emerald-200/80" },
+      { bg: "bg-rose-100", border: "border-rose-300", head: "bg-rose-200/80" },
+      { bg: "bg-violet-100", border: "border-violet-300", head: "bg-violet-200/80" }
+    ];
+
+    const undoBtn = document.getElementById("undoBtn");
+    const redoBtn = document.getElementById("redoBtn");
+    const toast = document.getElementById("toast");
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.remove("hidden");
+      clearTimeout(window.__wbToast);
+      window.__wbToast = setTimeout(() => toast.classList.add("hidden"), 2200);
+    }
+
+    // =========================================================================
+    // 2. CANVAS SIZING & HISTORY
+    // =========================================================================
+    function resizeCanvas() {
+      const rect = boardContainer.getBoundingClientRect();
+      const prevData = canvas.width > 0 && canvas.height > 0 ? canvas.toDataURL() : null;
+
+      canvas.width = Math.max(1, Math.floor(rect.width));
+      canvas.height = Math.max(1, Math.floor(rect.height));
+
+      if (prevData) {
+        const img = new Image();
+        img.onload = () => {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0);
+        };
+        img.src = prevData;
+      }
+    }
+
+    function updateHistoryButtons() {
+      undoBtn.disabled = undoStack.length <= 1;
+      redoBtn.disabled = redoStack.length === 0;
+    }
+
+    function saveState() {
+      undoStack.push(canvas.toDataURL());
+      if (undoStack.length > MAX_HISTORY) undoStack.shift();
+      redoStack = [];
+      updateHistoryButtons();
+    }
+
+    function restoreFromDataUrl(url) {
+      const img = new Image();
+      img.onload = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
+      };
+      img.src = url;
+    }
+
+    function undo() {
+      if (undoStack.length <= 1) return;
+      const current = undoStack.pop();
+      redoStack.push(current);
+      restoreFromDataUrl(undoStack[undoStack.length - 1]);
+      updateHistoryButtons();
+    }
+
+    function redo() {
+      if (redoStack.length === 0) return;
+      const next = redoStack.pop();
+      undoStack.push(next);
+      restoreFromDataUrl(next);
+      updateHistoryButtons();
+    }
+
+    // =========================================================================
+    // 3. DRAWING LOGIC (Pointer events = mouse + touch + stylus)
+    // =========================================================================
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top
+      };
+    }
+
+    function applyStrokeStyle() {
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      if (currentTool === "eraser") {
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = brushSize * 3;
+      } else if (currentTool === "highlighter") {
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 0.28;
+        ctx.strokeStyle = currentColor;
+        ctx.lineWidth = brushSize * 4;
+      } else {
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = currentColor;
+        ctx.lineWidth = brushSize;
+      }
+    }
+
+    function drawShapePreview(x, y) {
+      if (shapeSnapshot) {
+        ctx.putImageData(shapeSnapshot, 0, 0);
+      }
+      applyStrokeStyle();
+      ctx.beginPath();
+      if (currentTool === "line") {
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(x, y);
+      } else if (currentTool === "rect") {
+        ctx.rect(startX, startY, x - startX, y - startY);
+      } else if (currentTool === "circle") {
+        const rx = Math.abs(x - startX) / 2;
+        const ry = Math.abs(y - startY) / 2;
+        const cx = (startX + x) / 2;
+        const cy = (startY + y) / 2;
+        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+    }
+
+    let pendingTextPos = null;
+
+    function openTextInput(x, y) {
+      pendingTextPos = { x, y };
+      inlineTextInput.style.left = `${Math.min(x, canvas.width - 180)}px`;
+      inlineTextInput.style.top = `${Math.max(8, y - 16)}px`;
+      inlineTextInput.style.color = currentColor;
+      inlineTextInput.value = "";
+      inlineTextInput.classList.remove("hidden");
+      inlineTextInput.focus();
+    }
+
+    function commitText() {
+      const val = inlineTextInput.value.trim();
+      if (val && pendingTextPos) {
+        ctx.save();
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = currentColor;
+        ctx.font = `600 ${Math.max(14, brushSize * 3.5)}px Inter, sans-serif`;
+        ctx.textBaseline = "top";
+        ctx.fillText(val, pendingTextPos.x, pendingTextPos.y - 8);
+        ctx.restore();
+        saveState();
+      }
+      inlineTextInput.classList.add("hidden");
+      inlineTextInput.value = "";
+      pendingTextPos = null;
+    }
+
+    inlineTextInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        commitText();
+      } else if (e.key === "Escape") {
+        inlineTextInput.classList.add("hidden");
+        pendingTextPos = null;
+      }
+    });
+    inlineTextInput.addEventListener("blur", commitText);
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      const { x, y } = getPos(e);
+
+      if (currentTool === "text") {
+        commitText();
+        openTextInput(x, y);
+        return;
+      }
+
+      isDrawing = true;
+      startX = x;
+      startY = y;
+      canvas.setPointerCapture(e.pointerId);
+
+      if (currentTool === "line" || currentTool === "rect" || currentTool === "circle") {
+        shapeSnapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      } else {
+        applyStrokeStyle();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        // Dot for single tap
+        ctx.lineTo(x + 0.1, y + 0.1);
+        ctx.stroke();
+      }
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!isDrawing) return;
+      const { x, y } = getPos(e);
+      if (currentTool === "line" || currentTool === "rect" || currentTool === "circle") {
+        drawShapePreview(x, y);
+      } else {
+        applyStrokeStyle();
+        ctx.lineTo(x, y);
+        ctx.stroke();
+      }
+    });
+
+    function finishStroke() {
+      if (!isDrawing) return;
+      isDrawing = false;
+      shapeSnapshot = null;
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+      saveState();
+    }
+
+    canvas.addEventListener("pointerup", finishStroke);
+    canvas.addEventListener("pointercancel", finishStroke);
+
+    // =========================================================================
+    // 4. DRAGGABLE STICKY NOTES
+    // =========================================================================
+    function createStickyNote(text = "", x = null, y = null, colorIdx = null) {
+      noteCounter++;
+      const c = NOTE_COLORS[(colorIdx !== null ? colorIdx : noteCounter) % NOTE_COLORS.length];
+      const left = x !== null ? x : 40 + ((noteCounter * 28) % Math.max(120, boardContainer.clientWidth - 240));
+      const top = y !== null ? y : 40 + ((noteCounter * 24) % Math.max(120, boardContainer.clientHeight - 200));
+
+      const note = document.createElement("div");
+      note.className = `sticky-note pointer-events-auto absolute w-48 rounded-xl border ${c.bg} ${c.border} flex flex-col overflow-hidden`;
+      note.style.left = `${left}px`;
+      note.style.top = `${top}px`;
+
+      const header = document.createElement("div");
+      header.className = `${c.head} px-2.5 py-1 flex items-center justify-between cursor-grab active:cursor-grabbing`;
+      header.innerHTML = `<span class="text-[10px] font-bold uppercase tracking-wide text-slate-600">Note</span>`;
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.textContent = "×";
+      delBtn.title = "Delete note";
+      delBtn.className = "text-slate-600 hover:text-rose-700 font-bold text-sm leading-none px-1";
+      delBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        note.remove();
+      });
+      header.appendChild(delBtn);
+
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.placeholder = "Write an idea...";
+      area.rows = 4;
+      area.className = "w-full p-2.5 text-xs text-slate-800 bg-transparent focus:outline-none resize-none leading-relaxed select-text";
+
+      note.appendChild(header);
+      note.appendChild(area);
+      stickyLayer.appendChild(note);
+
+      // Drag behavior
+      let dragging = false;
+      let offsetX = 0;
+      let offsetY = 0;
+
+      header.addEventListener("pointerdown", (e) => {
+        if (e.target === delBtn) return;
+        dragging = true;
+        offsetX = e.clientX - note.offsetLeft;
+        offsetY = e.clientY - note.offsetTop;
+        header.setPointerCapture(e.pointerId);
+        stickyLayer.appendChild(note); // Bring to front
+      });
+
+      header.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const maxX = Math.max(0, boardContainer.clientWidth - note.offsetWidth);
+        const maxY = Math.max(0, boardContainer.clientHeight - note.offsetHeight);
+        note.style.left = `${Math.min(maxX, Math.max(0, e.clientX - offsetX))}px`;
+        note.style.top = `${Math.min(maxY, Math.max(0, e.clientY - offsetY))}px`;
+      });
+
+      header.addEventListener("pointerup", () => { dragging = false; });
+      header.addEventListener("pointercancel", () => { dragging = false; });
+    }
+
+    // =========================================================================
+    // 5. TOOLBAR CONTROLS
+    // =========================================================================
+    function setTool(tool) {
+      currentTool = tool;
+      document.querySelectorAll(".tool-btn").forEach(btn => {
+        const isActive = btn.getAttribute("data-tool") === tool;
+        btn.className = isActive
+          ? "tool-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 bg-white text-indigo-700 shadow-sm"
+          : "tool-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 text-slate-600 hover:text-slate-900";
+      });
+      canvas.style.cursor = tool === "text" ? "text" : "crosshair";
+    }
+
+    document.querySelectorAll(".tool-btn").forEach(btn => {
+      btn.addEventListener("click", () => setTool(btn.getAttribute("data-tool")));
+    });
+
+    document.getElementById("addStickyBtn").addEventListener("click", () => {
+      createStickyNote("");
+    });
+
+    function setColor(hex) {
+      currentColor = hex;
+      document.getElementById("customColor").value = hex;
+      document.querySelectorAll(".color-swatch").forEach(sw => {
+        const match = sw.getAttribute("data-color").toLowerCase() === hex.toLowerCase();
+        sw.classList.toggle("ring-2", match);
+        sw.classList.toggle("ring-offset-1", match);
+        sw.classList.toggle("ring-indigo-500", match);
+      });
+    }
+
+    document.querySelectorAll(".color-swatch").forEach(sw => {
+      sw.addEventListener("click", () => setColor(sw.getAttribute("data-color")));
+    });
+    document.getElementById("customColor").addEventListener("input", (e) => setColor(e.target.value));
+
+    const sizeSlider = document.getElementById("sizeSlider");
+    const sizeLabel = document.getElementById("sizeLabel");
+    sizeSlider.addEventListener("input", () => {
+      brushSize = Number(sizeSlider.value);
+      sizeLabel.textContent = `${brushSize}px`;
+    });
+
+    document.querySelectorAll(".bg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const nextBg = btn.getAttribute("data-bg");
+        boardContainer.classList.remove("bg-dots", "bg-grid", "bg-lined", "bg-blank");
+        boardContainer.classList.add(nextBg);
+        currentBg = nextBg;
+        document.querySelectorAll(".bg-btn").forEach(b => {
+          const active = b.getAttribute("data-bg") === nextBg;
+          b.className = active
+            ? "bg-btn px-2 py-0.5 text-[11px] font-semibold rounded bg-indigo-50 text-indigo-700 border border-indigo-200"
+            : "bg-btn px-2 py-0.5 text-[11px] font-semibold rounded bg-white text-slate-600 border border-slate-200";
+        });
+      });
+    });
+
+    undoBtn.addEventListener("click", undo);
+    redoBtn.addEventListener("click", redo);
+
+    // Clear with inline confirmation
+    const clearConfirmBar = document.getElementById("clearConfirmBar");
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      clearConfirmBar.classList.remove("hidden");
+    });
+    document.getElementById("cancelClearBtn").addEventListener("click", () => {
+      clearConfirmBar.classList.add("hidden");
+    });
+    document.getElementById("confirmClearBtn").addEventListener("click", () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      stickyLayer.innerHTML = "";
+      clearConfirmBar.classList.add("hidden");
+      saveState();
+      showToast("Board cleared.");
+    });
+
+    // Export board as PNG (includes white background + drawings + sticky notes)
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const exportCanvas = document.createElement("canvas");
+      exportCanvas.width = canvas.width;
+      exportCanvas.height = canvas.height;
+      const ectx = exportCanvas.getContext("2d");
+
+      ectx.fillStyle = "#ffffff";
+      ectx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+      ectx.drawImage(canvas, 0, 0);
+
+      // Draw sticky notes onto export image
+      stickyLayer.querySelectorAll(".sticky-note").forEach(note => {
+        const x = note.offsetLeft;
+        const y = note.offsetTop;
+        const w = note.offsetWidth;
+        const h = note.offsetHeight;
+        const text = note.querySelector("textarea").value || "";
+
+        ectx.fillStyle = "#fef3c7";
+        ectx.strokeStyle = "#fcd34d";
+        ectx.lineWidth = 2;
+        ectx.fillRect(x, y, w, h);
+        ectx.strokeRect(x, y, w, h);
+
+        ectx.fillStyle = "#1e293b";
+        ectx.font = "12px Inter, sans-serif";
+        const words = text.split(/\s+/);
+        let line = "";
+        let ly = y + 32;
+        words.forEach(word => {
+          const test = line ? line + " " + word : word;
+          if (ectx.measureText(test).width > w - 18) {
+            ectx.fillText(line, x + 9, ly);
+            line = word;
+            ly += 16;
+          } else {
+            line = test;
+          }
+        });
+        if (line) ectx.fillText(line, x + 9, ly);
+      });
+
+      const link = document.createElement("a");
+      link.download = "smart-whiteboard.png";
+      link.href = exportCanvas.toDataURL("image/png");
+      link.click();
+      showToast("Exported smart-whiteboard.png!");
+    });
+
+    // Keyboard shortcuts
+    window.addEventListener("keydown", (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        undo();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        redo();
+        return;
+      }
+      const keyMap = { p: "pen", h: "highlighter", e: "eraser", l: "line", r: "rect", c: "circle", t: "text" };
+      const mapped = keyMap[e.key.toLowerCase()];
+      if (mapped) setTool(mapped);
+    });
+
+    // =========================================================================
+    // 6. AI BRAINSTORM DRAWER (Local ideas + optional direct Gemini API)
+    // =========================================================================
+    const aiDrawer = document.getElementById("aiDrawer");
+    const brainstormTopic = document.getElementById("brainstormTopic");
+    const aiKeyInput = document.getElementById("aiKeyInput");
+    const generateNotesBtn = document.getElementById("generateNotesBtn");
+
+    document.getElementById("aiPanelBtn").addEventListener("click", () => {
+      aiDrawer.classList.toggle("hidden");
+    });
+    document.getElementById("closeAiDrawerBtn").addEventListener("click", () => {
+      aiDrawer.classList.add("hidden");
+    });
+    document.querySelectorAll(".topic-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        brainstormTopic.value = chip.getAttribute("data-topic");
+      });
+    });
+
+    function getLocalBrainstormNotes(topic) {
+      const t = topic.toLowerCase();
+      if (t.includes("ict") || t.includes("traffic")) {
+        return [
+          "Problem: Traffic delays & manual signal timing",
+          "Inputs: LED/IR sensors or camera counts",
+          "Logic: Adjust green light duration by lane queue",
+          "Demo: Arduino + mini road model + slides",
+          "Tasks: Circuit diagram, code, report & test video"
+        ];
+      }
+      if (t.includes("exam") || t.includes("revision")) {
+        return [
+          "List weak topics first (high impact)",
+          "Do 1 timed past paper every 2 days",
+          "Mark mistakes & make error flashcards",
+          "Active recall > re-reading notes",
+          "Schedule short breaks every 45 min"
+        ];
+      }
+      return [
+        `Goal: Define what "${topic.slice(0, 32)}" solves`,
+        "Core Features: Keep v1 simple (2–3 must-haves)",
+        "Sketch: Draw the main screen or flow here",
+        "Next Step: Build a quick working prototype",
+        "Test: Ask a friend to try it & note bugs"
+      ];
+    }
+
+    function placeNoteBatch(notes) {
+      const cols = Math.max(1, Math.min(3, Math.floor((boardContainer.clientWidth - 60) / 220)));
+      notes.slice(0, 6).forEach((text, i) => {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        createStickyNote(text, 36 + col * 212, 36 + row * 140, i);
+      });
+    }
+
+    generateNotesBtn.addEventListener("click", async () => {
+      const topic = brainstormTopic.value.trim();
+      if (!topic) {
+        showToast("Enter a topic to brainstorm first.");
+        return;
+      }
+      const key = aiKeyInput.value.trim();
+      if (!key) {
+        placeNoteBatch(getLocalBrainstormNotes(topic));
+        aiDrawer.classList.add("hidden");
+        showToast("Added sticky notes (local brainstorm)!");
+        return;
+      }
+
+      generateNotesBtn.disabled = true;
+      generateNotesBtn.textContent = "Generating...";
+      try {
+        const res = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+            body: JSON.stringify({
+              system_instruction: {
+                parts: [{ text: 'Return ONLY a JSON array of 5 short sticky-note brainstorm bullets (max 12 words each).' }]
+              },
+              contents: [{ role: "user", parts: [{ text: "Brainstorm topic: " + topic }] }],
+              generationConfig: { responseMimeType: "application/json" }
+            })
+          }
+        );
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const notes = JSON.parse(data.candidates[0].content.parts[0].text);
+        if (!Array.isArray(notes) || !notes.length) throw new Error("Invalid note list");
+        placeNoteBatch(notes.map(String));
+        aiDrawer.classList.add("hidden");
+        showToast("Added Gemini AI sticky notes!");
+      } catch (err) {
+        placeNoteBatch(getLocalBrainstormNotes(topic));
+        aiDrawer.classList.add("hidden");
+        showToast(`API failed (${err.message}) — added local notes instead.`);
+      } finally {
+        generateNotesBtn.disabled = false;
+        generateNotesBtn.textContent = "Generate Sticky Notes on Board";
+      }
+    });
+
+    // Boot
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+    saveState();
+    // Starter welcome sticky note so the board feels alive immediately
+    createStickyNote("Welcome! Draw with Pen/Shapes, switch Paper style, or click 'AI Notes' to brainstorm.", 36, 36, 0);
+  </script>
+</body>
+</html>
